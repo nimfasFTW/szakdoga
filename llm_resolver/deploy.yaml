@@ -11,6 +11,10 @@ data:
   PROMETHEUS_URL: "http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090"  
   MAX_CPU_UTIL: "0.5"      
   MAX_REPLICAS: "5"         # ceiling for the scale_deployment tool
+  MAX_MEM_LIMITS: "1024"          # ceiling for the memory scaling tool in MiB
+  MAX_MEM_REQUESTS: "1024"          # ceiling for the memory scaling tool in MiB
+  MAX_CPU_LIMITS: "1000"          # ceiling for the cpu scaling tool in m
+  MAX_CPU_REQUESTS: "1000"          # ceiling for the cpu scaling tool in m
   AGENT_MAX_STEPS: "20"    
   LLM_MODEL: "gemini-3.7-flash"
   LLM_RPM: "0"             # max model calls per minute (free tier = 5). Set "0" to disable once you have a paid key

@@ -26,6 +26,10 @@ CONFIG = ResolverConfig(
     prometheus_url=os.getenv("PROMETHEUS_URL") or None,
     max_cpu_util=float(os.getenv("MAX_CPU_UTIL", "0.9")),
     max_replicas=int(os.getenv("MAX_REPLICAS", "5")),
+    max_mem_limits=int(os.getenv("MAX_MEM_LIMITS", "512")),
+    max_mem_requests=int(os.getenv("MAX_MEM_REQUESTS", "512")),
+    max_cpu_limits=int(os.getenv("MAX_CPU_LIMITS", "500")),
+    max_cpu_requests=int(os.getenv("MAX_CPU_REQUESTS", "500")),
 )
 CLOCK = Clock()
 

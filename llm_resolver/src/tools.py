@@ -15,6 +15,7 @@ from __future__ import annotations
 import functools
 import json
 import logging
+import re
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
@@ -205,7 +206,9 @@ class Toolkit:
 
     def __init__(self, cluster: Cluster, namespace: str, *, stable_s: float, poll_s: float,
                  clock: Clock, max_wait_s: float = 90.0, saturation: Optional[Saturation] = None,
-                 max_cpu_util: float = 0.9, max_replicas: int = 5, cpu_required: bool = False) -> None:
+                 max_cpu_util: float = 0.9, max_replicas: int = 5, cpu_required: bool = False, 
+                 max_mem_limits: int = 512, max_mem_requests: int = 512, max_cpu_limits: int = 500,
+                 max_cpu_requests: int = 500,) -> None:
         self.saturation = saturation
         self.max_cpu_util = max_cpu_util
         self.max_replicas = max_replicas   # pre-approved ceiling, the same as in the deterministic playbook
@@ -220,6 +223,10 @@ class Toolkit:
         self.changes: list[dict] = []      # successful modifications of the cluster
         self.last_change_at: Optional[float] = None
         self.tools = self._build()
+        self.max_mem_limits =  max_mem_limits
+        self.max_mem_requests = max_mem_requests
+        self.max_cpu_limits = max_cpu_limits
+        self.max_cpu_requests = max_cpu_requests
 
     # ---------- bookkeeping ----------
     def _changed(self, tool_name: str, summary: str) -> None:
@@ -441,6 +448,23 @@ class Toolkit:
             """
             limits = {k: v for k, v in (("memory", memory_limit), ("cpu", cpu_limit)) if v}
             requests = {k: v for k, v in (("memory", memory_request), ("cpu", cpu_request)) if v}
+            
+            number = int(re.sub(r"\D", "", str(memory_limit)) or 0) 
+            if number > self.max_mem_limits:
+                raise ValueError(f"memory_limit must be less than {self.max_mem_limits}")
+            
+            number = int(re.sub(r"\D", "", str(memory_request)) or 0) 
+            if number > self.max_mem_requests:
+                raise ValueError(f"memory_request must be less than {self.max_mem_requests}")
+            
+            number = int(re.sub(r"\D", "", str(cpu_limit)) or 0) 
+            if number > self.max_cpu_limits:
+                raise ValueError(f"cpu_limit must be less than {self.max_cpu_limits}")
+            
+            number = int(re.sub(r"\D", "", str(cpu_request)) or 0) 
+            if number > self.max_cpu_requests:
+                raise ValueError(f"cpu_request must be less than {self.max_cpu_requests}")
+            
             if not limits and not requests:
                 raise ValueError("pass at least one of memory_limit, memory_request, cpu_limit, cpu_request")
             target = pick_container(c.get_deployment(ns, deployment), container)

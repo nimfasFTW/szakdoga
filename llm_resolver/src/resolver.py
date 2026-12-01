@@ -30,6 +30,10 @@ class ResolverConfig:
     prometheus_url: Optional[str] = None   # enables the CPU saturation criterion and the get_cpu_usage tool
     max_cpu_util: float = 0.9
     max_replicas: int = 5            # ceiling for scale_deployment (same as the deterministic playbook)
+    max_mem_limits: int = 512
+    max_mem_requests: int = 512
+    max_cpu_limits: int = 500
+    max_cpu_requests: int = 500
 
 
 class ResolveError(Exception):
@@ -101,7 +105,9 @@ def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig, clock: Clock,
     saturation = PrometheusSaturation(cfg.prometheus_url) if cfg.prometheus_url else None
     toolkit = Toolkit(cluster, req.namespace, stable_s=cfg.stable_s, poll_s=cfg.poll_s, clock=clock,
                       saturation=saturation, max_cpu_util=cfg.max_cpu_util, max_replicas=cfg.max_replicas,
-                      cpu_required=req.context.get("alertname") in cfg.cpu_alerts)
+                      cpu_required=req.context.get("alertname") in cfg.cpu_alerts,
+                      max_mem_limits=cfg.max_mem_limits, max_mem_requests=cfg.max_mem_requests,
+                      max_cpu_limits=cfg.max_cpu_limits, max_cpu_requests=cfg.max_cpu_requests)
     try:
         run = investigate(build_prompt(req), toolkit.tools, cfg.max_steps)
     except Exception as e:   # could not even start (bad credentials, model init, ...): nothing was attempted
