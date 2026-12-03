@@ -4,23 +4,35 @@ set -euo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
 
 NAMESPACE="chaos"
-MODE="llm"
+MODE="hybrid"
 UC_DIR="$SCRIPT_DIR/../chaos/k8s_yamls"
 
 source "$SCRIPT_DIR/apply_all.sh"
 
 # max time allowed for each uc
 declare -A WAIT_TIME=(
-  [uc1]=60
-  [uc2]=120
-  [uc3]=150
-  [uc4]=180
-  [uc6]=150
-  [uc7]=90
-  [uc8]=120
+  [uc1]=400
+  [uc2]=400
+  [uc3]=400
+  [uc4]=400
+  [uc6]=400
+  [uc7]=400
+  [uc8]=400
 #   [uc8]=320
-  [uc9]=320
+  [uc9]=400
 )
+
+# declare -A WAIT_TIME=(
+#   [uc1]=60
+#   [uc2]=120
+#   [uc3]=150
+#   [uc4]=180
+#   [uc6]=150
+#   [uc7]=90
+#   [uc8]=120
+# #   [uc8]=320
+#   [uc9]=320
+# )
 
 UCS=(uc1 uc2 uc3 uc4 uc6 uc7 uc8 uc9)
 

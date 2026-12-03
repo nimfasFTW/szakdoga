@@ -54,6 +54,8 @@ kubectl apply -f chaos/k8s_yamls/uc9.yaml
 kubectl apply -f chaos/k8s_yamls/uc9_load.yaml
 kubectl logs -n chaos deploy/uc9-load
 
+sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace="chaos"}[40s]))
+
 cloc --exclude-dir=.venv .
 cloc .
 
