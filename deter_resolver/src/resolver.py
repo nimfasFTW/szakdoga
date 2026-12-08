@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
 from actions import ACTIONS, ActionError, ActionRequest
-from clock import Clock
 from cluster import Cluster
 from saturation import PrometheusSaturation
 from verify import wait_until_healthy
@@ -28,14 +28,14 @@ def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig, clock: Clock) -> dict:
-    t0, started = clock.now(), _utcnow()
+def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig) -> dict:
+    t0, started = time.monotonic(), _utcnow()
     base = {"incident": raw.get("incident"), "action": raw.get("action")}
 
     def verdict(status: str, applied: bool = False, applied_after_s=None, **detail) -> dict:
         return {**base, "status": status, "applied": applied, "detail": detail,
                 "started_at": started, "finished_at": _utcnow(),
-                "action_applied_after_s": applied_after_s, "duration_s": round(clock.now() - t0, 1)}
+                "action_applied_after_s": applied_after_s, "duration_s": round(time.monotonic() - t0, 1)}
 
     try:
         req = ActionRequest.from_dict(raw)
@@ -52,13 +52,13 @@ def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig, clock: Clock) -> d
         logger.exception("action failed")
         return verdict("error", reason="action_failed", error=repr(e))
 
-    applied_after = round(clock.now() - t0, 1) if outcome.applied else None
+    applied_after = round(time.monotonic() - t0, 1) if outcome.applied else None
     if outcome.verify_timeout_s is None:
         return verdict("unresolved", outcome.applied, applied_after, **outcome.detail)
 
     saturation = PrometheusSaturation(cfg.prometheus_url) if cfg.prometheus_url else None
     result = wait_until_healthy(cluster, req.namespace, req.name, timeout_s=outcome.verify_timeout_s,
-                                stable_s=cfg.stable_s, poll_s=cfg.poll_s, clock=clock,
+                                stable_s=cfg.stable_s, poll_s=cfg.poll_s,
                                 saturation=saturation, max_cpu_util=cfg.max_cpu_util,
                                 cpu_required=req.context.get("alertname") in cfg.cpu_alerts)
     return verdict("resolved" if result["healthy"] else "unresolved", outcome.applied, applied_after,

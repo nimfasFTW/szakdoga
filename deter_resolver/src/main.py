@@ -4,7 +4,6 @@ import os
 
 from fastapi import Body, FastAPI
 
-from clock import Clock
 from cluster import KubeCluster
 from resolver import ResolverConfig, resolve
 
@@ -22,7 +21,6 @@ CONFIG = ResolverConfig(
     prometheus_url=os.getenv("PROMETHEUS_URL") or None,
     max_cpu_util=float(os.getenv("MAX_CPU_UTIL", "0.9")),
 )
-CLOCK = Clock()
 
 
 def get_cluster() -> KubeCluster:
@@ -35,7 +33,7 @@ app = FastAPI()
 @app.post("/resolve")
 def resolve_endpoint(payload: dict = Body(...)):
     logger.info("request %s", json.dumps(payload, sort_keys=True))
-    result = resolve(payload, get_cluster(), CONFIG, CLOCK)
+    result = resolve(payload, get_cluster(), CONFIG)
     logger.info("verdict %s", json.dumps(result, sort_keys=True))
     return result
 

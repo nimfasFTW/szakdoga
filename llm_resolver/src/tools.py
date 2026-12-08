@@ -10,7 +10,6 @@ from typing import Any, Callable, Optional
 from kubernetes.client.exceptions import ApiException
 from langchain_core.tools import tool
 
-from clock import Clock
 from cluster import Cluster
 from verify import Saturation, wait_until_healthy
 
@@ -185,7 +184,7 @@ def _j(obj: Any) -> str:
 class Toolkit:
 
     def __init__(self, cluster: Cluster, namespace: str, *, stable_s: float, poll_s: float,
-                 clock: Clock, max_wait_s: float = 90.0, saturation: Optional[Saturation] = None,
+                 max_wait_s: float = 90.0, saturation: Optional[Saturation] = None,
                  max_cpu_util: float = 0.9, max_replicas: int = 5, cpu_required: bool = False, 
                  max_mem_limits: int = 512, max_mem_requests: int = 512, max_cpu_limits: int = 500,
                  max_cpu_requests: int = 500,) -> None:
@@ -197,7 +196,6 @@ class Toolkit:
         self.namespace = namespace
         self.stable_s = stable_s
         self.poll_s = poll_s
-        self.clock = clock
         self.max_wait_s = max_wait_s
         self.calls: list[dict] = []
         self.changes: list[dict] = []
@@ -210,7 +208,7 @@ class Toolkit:
 
     def _changed(self, tool_name: str, summary: str) -> None:
         self.changes.append({"tool": tool_name, "change": summary})
-        self.last_change_at = self.clock.now()
+        self.last_change_at = self.time.monotonic()
 
     def _register(self, fn: Callable[..., Any]):
         """Turn a plain function into a LangChain tool that never raises and leaves a record."""
@@ -363,7 +361,7 @@ class Toolkit:
             """
             wait = max(0.0, min(float(wait_s), self.max_wait_s))
             return _j(wait_until_healthy(c, ns, deployment, timeout_s=wait, stable_s=self.stable_s,
-                                         poll_s=self.poll_s, clock=self.clock,
+                                         poll_s=self.poll_s,
                                          saturation=self.saturation, max_cpu_util=self.max_cpu_util,
                                          cpu_required=self.cpu_required))
 

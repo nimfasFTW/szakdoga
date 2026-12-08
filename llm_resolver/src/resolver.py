@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Callable, Optional, Sequence
 
 from agent import AgentRun
-from clock import Clock
 from cluster import Cluster
 from saturation import PrometheusSaturation
 from tools import Toolkit
@@ -79,15 +79,15 @@ def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig, clock: Clock,
+def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig,
             investigate: Investigate) -> dict:
-    t0, started = clock.now(), _utcnow()
+    t0, started = time.monotonic(), _utcnow()
     base = {"incident": raw.get("incident"), "action": "llm_agent"}
 
     def verdict(status: str, applied: bool = False, applied_after_s=None, **detail) -> dict:
         return {**base, "status": status, "applied": applied, "detail": detail,
                 "started_at": started, "finished_at": _utcnow(),
-                "action_applied_after_s": applied_after_s, "duration_s": round(clock.now() - t0, 1)}
+                "action_applied_after_s": applied_after_s, "duration_s": round(time.monotonic() - t0, 1)}
 
     try:
         req = IncidentRequest.from_dict(raw)
@@ -99,7 +99,7 @@ def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig, clock: Clock,
         return verdict("error", reason=e.reason, **e.detail)
 
     saturation = PrometheusSaturation(cfg.prometheus_url) if cfg.prometheus_url else None
-    toolkit = Toolkit(cluster, req.namespace, stable_s=cfg.stable_s, poll_s=cfg.poll_s, clock=clock,
+    toolkit = Toolkit(cluster, req.namespace, stable_s=cfg.stable_s, poll_s=cfg.poll_s,
                       saturation=saturation, max_cpu_util=cfg.max_cpu_util, max_replicas=cfg.max_replicas,
                       cpu_required=req.context.get("alertname") in cfg.cpu_alerts,
                       max_mem_limits=cfg.max_mem_limits, max_mem_requests=cfg.max_mem_requests,
@@ -117,7 +117,7 @@ def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig, clock: Clock,
 
     timeout = cfg.verify_timeout_s if applied else cfg.stable_s + 2 * cfg.poll_s
     result = wait_until_healthy(cluster, req.namespace, req.name, timeout_s=timeout,
-                                stable_s=cfg.stable_s, poll_s=cfg.poll_s, clock=clock,
+                                stable_s=cfg.stable_s, poll_s=cfg.poll_s,
                                 saturation=saturation, max_cpu_util=cfg.max_cpu_util,
                                 cpu_required=req.context.get("alertname") in cfg.cpu_alerts)
     

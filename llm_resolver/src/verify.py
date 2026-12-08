@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
 from typing import Optional, Protocol
 
-from clock import Clock
 from cluster import Cluster
 
 logger = logging.getLogger("llm_resolver.verify")
@@ -43,17 +43,17 @@ def read_health(cluster: Cluster, namespace: str, name: str) -> Health:
 
 
 def wait_until_healthy(cluster: Cluster, namespace: str, name: str, *, timeout_s: float,
-                       stable_s: float, poll_s: float, clock: Clock,
+                       stable_s: float, poll_s: float,
                        saturation: Optional[Saturation] = None, max_cpu_util: float = 0.9,
                        cpu_required: bool = False) -> dict:
-    start = clock.now()
+    start = time.monotonic()
     stable_since = None
     baseline = 0
     last: Health | None = None
     cpu_check = "off" if saturation is None else "unknown"
     cpu_problem = None
     while True:
-        t = clock.now()
+        t = time.monotonic()
         try:
             last = read_health(cluster, namespace, name)
         except Exception as e:
@@ -82,4 +82,4 @@ def wait_until_healthy(cluster: Cluster, namespace: str, name: str, *, timeout_s
                     "last": None if last is None else
                     {"rolled_out": last.rolled_out, "ready": last.ready, "restarts": last.restarts,
                      **({} if util is None else {"max_cpu_utilisation": round(util, 2)})}}
-        clock.sleep(poll_s)
+        time.sleep(poll_s)

@@ -5,7 +5,6 @@ import os
 from fastapi import Body, FastAPI
 
 from agent import investigate
-from clock import Clock
 from cluster import KubeCluster
 from resolver import ResolverConfig, resolve
 
@@ -30,7 +29,6 @@ CONFIG = ResolverConfig(
     max_cpu_limits=int(os.getenv("MAX_CPU_LIMITS", "500")),
     max_cpu_requests=int(os.getenv("MAX_CPU_REQUESTS", "500")),
 )
-CLOCK = Clock()
 
 
 def get_cluster() -> KubeCluster:
@@ -43,7 +41,7 @@ app = FastAPI()
 @app.post("/resolve")
 def resolve_endpoint(payload: dict = Body(...)):
     logger.info("request %s", json.dumps(payload, sort_keys=True))
-    result = resolve(payload, get_cluster(), CONFIG, CLOCK, investigate)
+    result = resolve(payload, get_cluster(), CONFIG, investigate)
     logger.info("verdict %s", json.dumps(result, sort_keys=True, default=str))
     return result
 
