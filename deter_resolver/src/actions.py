@@ -44,13 +44,12 @@ class ActionRequest:
 
 @dataclass(frozen=True)
 class ActionOutcome:
-    applied: bool                          # did we change anything in the cluster?
-    verify_timeout_s: Optional[float]      # None = nothing left to verify, the attempt is spent
+    applied: bool
+    verify_timeout_s: Optional[float]
     detail: dict = field(default_factory=dict)
 
 
 def quantity_to_mib(quantity: str) -> int:
-    """'100Mi' / '1Gi' / '128M' / '134217728' -> whole MiB, rounded up."""
     return int((Decimal(str(parse_quantity(quantity))) / MIB).to_integral_value(rounding=ROUND_CEILING))
 
 
@@ -77,7 +76,7 @@ def bump_memory_limit(cluster: Cluster, req: ActionRequest) -> ActionOutcome:
 
     current = quantity_to_mib(limit)
     new = min(math.ceil(current * (1 + pct / 100)), cap_mib)
-    if new <= current:   # already at the pre-approved ceiling: this playbook has nothing left to give
+    if new <= current:
         return ActionOutcome(False, None, {"reason": "ceiling_reached", "current_mib": current,
                                            "max_limit_mib": cap_mib})
     cluster.patch_deployment(req.namespace, req.name, {"spec": {"template": {"spec": {"containers": [
@@ -96,7 +95,7 @@ def scale_deployment(cluster: Cluster, req: ActionRequest) -> ActionOutcome:
     dep = cluster.get_deployment(req.namespace, req.name)
     current = int(dep["spec"].get("replicas", 1))
     new = min(current + add, cap)
-    if new <= current:   # already at the pre-approved ceiling: this playbook has nothing left to give
+    if new <= current:
         return ActionOutcome(False, None, {"reason": "ceiling_reached", "current_replicas": current,
                                            "max_replicas": cap})
     cluster.patch_deployment(req.namespace, req.name, {"spec": {"replicas": new}})

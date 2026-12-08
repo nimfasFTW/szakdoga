@@ -40,7 +40,3 @@ spec:
               memory: "100Mi"
             limits:
               memory: "100Mi"
-
-# To define memory limits:
-# minikube addons enable metrics-server
-# https://kubernetes.io/docs/tasks/configure-pod-container/assign-memory-resource/

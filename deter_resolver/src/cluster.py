@@ -4,8 +4,6 @@ from typing import Any, Protocol
 
 from kubernetes import client, config
 
-STRATEGIC_MERGE = "application/strategic-merge-patch+json"
-
 class Cluster(Protocol):
     def get_deployment(self, namespace: str, name: str) -> dict: ...
     def patch_deployment(self, namespace: str, name: str, body: dict) -> None: ...
@@ -22,7 +20,7 @@ class KubeCluster:
         try:
             config.load_incluster_config()
         except config.ConfigException:
-            config.load_kube_config()   # local development
+            config.load_kube_config()
         return cls(client.AppsV1Api(), client.CoreV1Api())
 
     def _plain(self, obj: Any) -> dict:
@@ -32,7 +30,7 @@ class KubeCluster:
         return self._plain(self._apps.read_namespaced_deployment(name, namespace))
 
     def patch_deployment(self, namespace: str, name: str, body: dict) -> None:
-        self._apps.patch_namespaced_deployment(name, namespace, body, _content_type=STRATEGIC_MERGE)
+        self._apps.patch_namespaced_deployment(name, namespace, body)
 
     def list_pods(self, namespace: str, label_selector: str) -> list[dict]:
         pods = self._core.list_namespaced_pod(namespace, label_selector=label_selector)

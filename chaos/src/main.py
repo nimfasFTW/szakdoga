@@ -7,10 +7,10 @@ from concurrent.futures import ThreadPoolExecutor
 from flask import Flask, jsonify
 
 UC1_ENV_CODE = "uc1"
-UC1_ALLOCATED_MEM_SIZE = 75  
+UC1_ALLOCATED_MEM_SIZE = 75
 
 UC2_ENV_CODE = "uc2"
-UC2_ALLOCATED_MEM_SIZE = 160  
+UC2_ALLOCATED_MEM_SIZE = 160
 
 UC3_ENV_CODE_SERVER = "uc3_server"
 UC3_ENV_CODE_CLIENT = "uc3_client"
@@ -23,19 +23,19 @@ UC7_ENV_CODE = "uc7"
 
 UC8_ENV_CODE_SERVER = "uc8_server"
 UC8_ENV_CODE_CLIENT = "uc8_client"
-UC8_HEARTBEAT_STALE_AFTER = 5  # seconds without a heartbeat -> db worker is considered stuck
+UC8_HEARTBEAT_STALE_AFTER = 5
 UC8_ADMIN_PORT = 9000
 
-UC9_ENV_CODE = "uc9"           
-UC9_LOAD_ENV_CODE = "uc9_load"  
-UC9_DEFAULT_WORK_MS = 50        # CPU time one /work request burns
-UC9_DEFAULT_MAX_IN_FLIGHT = 8   # above this the app sheds load instead of queueing forever
+UC9_ENV_CODE = "uc9"
+UC9_LOAD_ENV_CODE = "uc9_load"
+UC9_DEFAULT_WORK_MS = 50
+UC9_DEFAULT_MAX_IN_FLIGHT = 8
 
 uc9_in_flight = 0
 uc9_lock = threading.Lock()
 uc9_last_shed_log = 0.0
 
-uc8_stuck = threading.Event()          # set -> the db worker is stuck
+uc8_stuck = threading.Event()
 uc8_last_heartbeat = time.time()
 
 app = Flask(__name__)
@@ -43,7 +43,6 @@ app = Flask(__name__)
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# choose use case
 def main():
     uc_code = os.environ["UC_CODE"]
     logger.info(f"Starting chaos applicatoin with uc_code {uc_code}")
@@ -78,7 +77,6 @@ def readiness():
     uc_code = os.environ["UC_CODE"]
 
     if uc_code == UC9_ENV_CODE:
-        # always ready (the manifest has no readiness probe; this is only for manual checks)
         return jsonify(status="ready"), 200
 
     if uc_code == UC8_ENV_CODE_SERVER:
@@ -93,17 +91,17 @@ def readiness():
         try:
             response = requests.get(url, timeout=2)
             if response.status_code == 200:
-                logger.info("Database connection successful")
+                logger.info("DB connection successful")
                 return jsonify(status="ready"), 200
-            logger.error(f"Database returned HTTP {response.status_code}")
+            logger.error(f"DB returned HTTP {response.status_code}")
         except Exception as e:
-            logger.error(f"Could not connect to database at {url}: {e}")
+            logger.error(f"Could not connect to DB at {url}: {e}")
         return jsonify(status="not ready"), 503
     
     if uc_code == UC7_ENV_CODE:
         external_db_url = os.environ["UC7_EXTERNAL_DB_URL"]
         external_db_port = os.environ["UC7_EXTERNAL_DB_PORT"]
-        logger.error(f"Cannot connect to database at {external_db_url}:{external_db_port}")
+        logger.error(f"Cannot connect to DB at {external_db_url}:{external_db_port}")
         return jsonify(status="not ready"), 503
 
     db_host = os.environ["UC3_DB_HOST"]
@@ -111,23 +109,23 @@ def readiness():
 
     url = f"http://{db_host}:{db_port}/getRecords"
 
-    logger.info(f"Checking database at {url}")
+    logger.info(f"Checking DB at {url}")
 
     try:
         response = requests.get(url, timeout=2)
 
         if response.status_code == 200:
-            logger.info("Database connection successful")
+            logger.info("DB connection successful")
             return jsonify(status="ready"), 200
 
         logger.error(
-            f"Database returned HTTP {response.status_code}"
+            f"DB returned HTTP {response.status_code}"
         )
         return jsonify(status="not ready"), 503
 
     except Exception as e:
         logger.error(
-            f"Could not connect to database at {url}: {e}"
+            f"Could not connect to DB at {url}: {e}"
         )
         return jsonify(status="not ready"), 503
 
@@ -135,7 +133,6 @@ def readiness():
 def handle_dummy_db():
 
     if os.environ.get("UC_CODE") == UC8_ENV_CODE_SERVER:
-        # simulate a hung query: the request is accepted, but never answered in time
         waited = 0
         while uc8_stuck.is_set() and waited < 120:
             if waited == 0:
@@ -148,7 +145,6 @@ def handle_dummy_db():
 
     db_mode_code = os.environ['UC3_DB_MODE_CODE']
 
-    # simulate internal server error, like a db process being stuck
     if db_mode_code == "error":
         logger.error("DB process not running") 
         return jsonify(error="simulated database failure"), 500
@@ -159,7 +155,6 @@ def handle_dummy_db():
 
 
 
-# allocate UC1_ALLOCATED_MEM_SIZE MiB of memory
 def uc1():
     data = bytearray(UC1_ALLOCATED_MEM_SIZE * 1024 * 1024) 
     time.sleep(3600)
@@ -190,7 +185,6 @@ def uc4_worker(size_mib):
 
 def uc4():
     n_of_workers = int(os.environ["UC4_NUMBER_OF_WORKER_THREADS"])
-    # fixed size PER worker, so the total (n * size) really shrinks when the worker count is reduced
     worker_size = int(os.environ["UC4_WORKER_SIZE_MIB"])
 
     threads = []
@@ -204,7 +198,6 @@ def uc4():
         t.join()
 
 def uc8_db_worker():
-    """Fake DB worker: heartbeats every second, unless the stuck switch is on."""
     global uc8_last_heartbeat
     stalled_since = None
     while True:
@@ -236,13 +229,7 @@ def uc8_client():
     app.run(host="0.0.0.0", port=port)
 
 
-# ---------------------------------------------------------------------------------------------
-# UC9: heavy load, no autoscaler
-# ---------------------------------------------------------------------------------------------
 def _burn_cpu(ms: float):
-    """Busy-wait for `ms` milliseconds of *CPU time* of this thread. Counting CPU time (not wall
-    time) keeps the cost of a request independent of the speed of the machine, and a CPU limit
-    (cgroup throttling) then stretches the wall time of a request, like on a real overloaded pod."""
     end = time.thread_time() + ms / 1000.0
     while time.thread_time() < end:
         pass
@@ -261,7 +248,6 @@ def uc9_work():
             uc9_in_flight += 1
         in_flight = uc9_in_flight
     if shed:
-        # fail fast: do not let abandoned requests pile up and keep the CPU busy after the load is gone
         now = time.time()
         if now - uc9_last_shed_log >= 5:
             uc9_last_shed_log = now
@@ -282,18 +268,16 @@ def uc9():
     app.run(host="0.0.0.0", port=port, threaded=True)
 
 def uc9_load():
-    """Open-loop load generator: sends UC9_RATE requests per second no matter how fast the target
-    answers (a closed loop would adapt to the capacity of the target and never overload it)."""
     url = os.environ["UC9_TARGET_URL"]
     rate = float(os.getenv("UC9_RATE", "10"))
-    duration = float(os.getenv("UC9_DURATION_S", "0"))   # 0 = forever
+    duration = float(os.getenv("UC9_DURATION_S", "0"))
     pool = ThreadPoolExecutor(max_workers=int(os.getenv("UC9_MAX_WORKERS", "100")))
     stats = {"ok": 0, "shed": 0, "error": 0}
     stats_lock = threading.Lock()
 
     def one_request():
         try:
-            r = requests.get(url, timeout=5)    # new connection each time: kube-proxy balances per connection
+            r = requests.get(url, timeout=5)
             key = "ok" if r.status_code == 200 else ("shed" if r.status_code == 503 else "error")
         except Exception:
             key = "error"

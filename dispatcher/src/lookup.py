@@ -13,7 +13,7 @@ KNOWN_ACTIONS = ("bump_memory_limit", "wait_and_verify", "scale_deployment")
 
 
 class TableError(ValueError):
-    """The playbook file is invalid. Raised at load time, never during a lookup."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -31,7 +31,6 @@ class Playbook:
         return all(getattr(sig, field) == value for field, value in self.match.items())
 
     def can_co_match(self, other: "Playbook") -> bool:
-        """True if some signature exists that both playbooks would match."""
         shared = set(self.match) & set(other.match)
         return all(self.match[f] == other.match[f] for f in shared)
 
@@ -48,7 +47,6 @@ class LookupTable:
         self._playbooks = list(playbooks)
         self._validate()
 
-    # ---------- loading ----------
     @classmethod
     def from_yaml(cls, path: str | Path) -> "LookupTable":
         with open(path, encoding="utf-8") as f:
@@ -97,7 +95,6 @@ class LookupTable:
                                      f"further so the winner is explicit (a field set to null "
                                      f"means 'must be absent')")
 
-    # ---------- lookup ----------
     def match(self, sig: Signature) -> Decision:
         candidates = [p for p in self._playbooks if p.matches(sig)]
         if not candidates:

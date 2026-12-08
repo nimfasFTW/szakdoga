@@ -7,7 +7,7 @@ from typing import Callable
 
 class IncidentGuard:
     def __init__(self, lease_s: float = 300.0, clock: Callable[[], float] = time.monotonic) -> None:
-        self._held: dict[str, float] = {}   # workload key -> acquired at
+        self._held: dict[str, float] = {}
         self._lease = lease_s
         self._clock = clock
         self._lock = threading.Lock()

@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-from functools import lru_cache
 
 from fastapi import Body, FastAPI
 
@@ -26,8 +25,7 @@ CONFIG = ResolverConfig(
 CLOCK = Clock()
 
 
-@lru_cache(maxsize=1)
-def get_cluster() -> KubeCluster:   # lazy: importing this module must not need a cluster
+def get_cluster() -> KubeCluster:
     return KubeCluster.from_cluster()
 
 
@@ -36,8 +34,6 @@ app = FastAPI()
 
 @app.post("/resolve")
 def resolve_endpoint(payload: dict = Body(...)):
-    """Blocks until the action is executed AND verified (tens of seconds). The dispatcher calls this
-    from a background task, never from the Alertmanager webhook thread, so that is fine."""
     logger.info("request %s", json.dumps(payload, sort_keys=True))
     result = resolve(payload, get_cluster(), CONFIG, CLOCK)
     logger.info("verdict %s", json.dumps(result, sort_keys=True))

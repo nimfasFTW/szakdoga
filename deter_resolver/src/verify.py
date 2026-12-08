@@ -19,7 +19,7 @@ class Health:
     rolled_out: bool
     ready: bool
     restarts: int
-    pods: tuple = ()     # names of the pods behind the Deployment (for the saturation query)
+    pods: tuple = ()
 
 
 def _selector(match_labels: dict) -> str:
@@ -33,7 +33,7 @@ def read_health(cluster: Cluster, namespace: str, name: str) -> Health:
     rolled_out = (
         st.get("observedGeneration", 0) >= dep["metadata"].get("generation", 0)
         and st.get("updatedReplicas", 0) == want
-        and st.get("replicas", 0) == want          # no old-revision pods left
+        and st.get("replicas", 0) == want
     )
     ready = rolled_out and st.get("readyReplicas", 0) == want
     pods = cluster.list_pods(namespace, _selector(dep["spec"]["selector"].get("matchLabels", {})))
@@ -46,20 +46,17 @@ def wait_until_healthy(cluster: Cluster, namespace: str, name: str, *, timeout_s
                        stable_s: float, poll_s: float, clock: Clock,
                        saturation: Optional[Saturation] = None, max_cpu_util: float = 0.9,
                        cpu_required: bool = False) -> dict:
-    """`cpu_required`: the incident IS a CPU incident (alert ChaosPodCPUSaturated). Then an unknown CPU
-    reading (Prometheus down, no data, check switched off) must not count as healthy.
-    For every other incident an unknown reading is skipped, as before."""
     start = clock.now()
     stable_since = None
     baseline = 0
     last: Health | None = None
-    cpu_check = "off" if saturation is None else "unknown"   # off | unknown | ok | saturated
-    cpu_problem = None                                        # why it is 'unknown' (see saturation.py)
+    cpu_check = "off" if saturation is None else "unknown"
+    cpu_problem = None
     while True:
         t = clock.now()
         try:
             last = read_health(cluster, namespace, name)
-        except Exception as e:   # a transient API error must not abort the verification
+        except Exception as e:
             logger.warning("health read failed: %r", e)
             last = None
         util = None
@@ -72,7 +69,7 @@ def wait_until_healthy(cluster: Cluster, namespace: str, name: str, *, timeout_s
         cpu_blind = cpu_required and util is None
         if last is not None and last.ready and not saturated and not cpu_blind:
             if stable_since is None or last.restarts > baseline:
-                stable_since, baseline = t, last.restarts   # (re)start the stability clock
+                stable_since, baseline = t, last.restarts
             if t - stable_since >= stable_s:
                 return {"healthy": True, "waited_s": round(t - start, 1), "cpu_check": cpu_check,
                         **({"cpu_problem": cpu_problem} if cpu_problem else {}),

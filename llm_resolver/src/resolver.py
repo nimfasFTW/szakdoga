@@ -1,4 +1,3 @@
-"""request -> validate -> agent investigates and fixes -> verify -> verdict."""
 from __future__ import annotations
 
 import json
@@ -16,7 +15,7 @@ from verify import wait_until_healthy
 
 logger = logging.getLogger("llm_resolver")
 
-Investigate = Callable[[str, Sequence, int], AgentRun]   # (prompt, tools, max_steps) -> AgentRun
+Investigate = Callable[[str, Sequence, int], AgentRun]
 
 
 @dataclass(frozen=True)
@@ -24,12 +23,12 @@ class ResolverConfig:
     namespaces: frozenset[str]
     stable_s: float = 10.0
     poll_s: float = 2.0
-    verify_timeout_s: float = 60.0   # how long the final verification waits after the agent changed something
-    max_steps: int = 20              # model calls the agent may use per incident
-    cpu_alerts: frozenset = frozenset({"ChaosPodCPUSaturated"})   # incidents that must be verified with CPU data
-    prometheus_url: Optional[str] = None   # enables the CPU saturation criterion and the get_cpu_usage tool
+    verify_timeout_s: float = 60.0
+    max_steps: int = 20
+    cpu_alerts: frozenset = frozenset({"ChaosPodCPUSaturated"})
+    prometheus_url: Optional[str] = None
     max_cpu_util: float = 0.9
-    max_replicas: int = 5            # ceiling for scale_deployment (same as the deterministic playbook)
+    max_replicas: int = 5
     max_mem_limits: int = 512
     max_mem_requests: int = 512
     max_cpu_limits: int = 500
@@ -82,9 +81,6 @@ def _utcnow() -> str:
 
 def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig, clock: Clock,
             investigate: Investigate) -> dict:
-    """status: 'resolved'   the workload is healthy after the agent's work
-               'unresolved' the agent finished (or ran out of steps) and the workload is still not healthy
-               'error'      the agent could not do anything at all; the caller must not count it as a tier used"""
     t0, started = clock.now(), _utcnow()
     base = {"incident": raw.get("incident"), "action": "llm_agent"}
 
@@ -110,12 +106,12 @@ def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig, clock: Clock,
                       max_cpu_limits=cfg.max_cpu_limits, max_cpu_requests=cfg.max_cpu_requests)
     try:
         run = investigate(build_prompt(req), toolkit.tools, cfg.max_steps)
-    except Exception as e:   # could not even start (bad credentials, model init, ...): nothing was attempted
+    except Exception as e:
         logger.exception("agent could not start")
         return verdict("error", reason="agent_unavailable", error=repr(e))
 
     applied = bool(toolkit.changes)
-    if run.error and not applied:   # it died before changing anything, so this attempt did not happen
+    if run.error and not applied:
         return verdict("error", reason="agent_failed", error=run.error, steps=run.steps,
                        tool_calls=toolkit.calls)
 

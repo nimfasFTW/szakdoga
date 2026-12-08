@@ -1,4 +1,3 @@
-"""request -> validate -> execute -> verify -> verdict."""
 from __future__ import annotations
 
 import logging
@@ -20,9 +19,9 @@ class ResolverConfig:
     namespaces: frozenset[str]
     stable_s: float = 10.0
     poll_s: float = 2.0
-    cpu_alerts: frozenset = frozenset({"ChaosPodCPUSaturated"})   # incidents that must be verified with CPU data
-    prometheus_url: Optional[str] = None  
-    max_cpu_util: float = 0.9             
+    cpu_alerts: frozenset = frozenset({"ChaosPodCPUSaturated"})
+    prometheus_url: Optional[str] = None
+    max_cpu_util: float = 0.9
 
 
 def _utcnow() -> str:
@@ -30,9 +29,6 @@ def _utcnow() -> str:
 
 
 def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig, clock: Clock) -> dict:
-    """status: 'resolved'   the workload is healthy after the action
-               'unresolved' an attempt was made (or spent) and it is still not healthy
-               'error'      nothing was attempted; the caller must not count it as a tier used"""
     t0, started = clock.now(), _utcnow()
     base = {"incident": raw.get("incident"), "action": raw.get("action")}
 
@@ -52,7 +48,7 @@ def resolve(raw: dict, cluster: Cluster, cfg: ResolverConfig, clock: Clock) -> d
         outcome = ACTIONS[req.action](cluster, req)
     except ActionError as e:
         return verdict("error", reason=e.reason, **e.detail)
-    except Exception as e:   # e.g. the API refused the patch: by contract nothing was applied
+    except Exception as e:
         logger.exception("action failed")
         return verdict("error", reason="action_failed", error=repr(e))
 

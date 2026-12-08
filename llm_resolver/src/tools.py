@@ -1,15 +1,3 @@
-"""The tools the agent can call.
-
-Design:
-  * Every tool is bound to ONE namespace (the one of the incident) when the toolkit is built. The
-    model never passes a namespace, so it cannot wander off and has fewer arguments to get wrong.
-  * Tools never raise. A failure (404, the API rejecting a patch, bad arguments) comes back as an
-    'ERROR: ...' string, because that is information the agent can act on.
-  * Every call is logged and recorded. The recording is what ends up in the verdict, and
-    `changes` / `last_change_at` tell the resolver whether the agent touched the cluster at all.
-  * Health checking reuses verify.wait_until_healthy: the agent is told 'healthy' by exactly the
-    same code that later decides the verdict.
-"""
 from __future__ import annotations
 
 import functools
@@ -32,14 +20,10 @@ MAX_TOOL_OUTPUT_CHARS = 12_000
 MAX_LOG_LINES = 300
 MAX_EVENTS = 40
 
-# fields the API server fills in with defaults; pure noise for the model
 _NOISY_CONTAINER_KEYS = ("terminationMessagePath", "terminationMessagePolicy")
 _NOISY_POD_SPEC_KEYS = ("dnsPolicy", "schedulerName", "terminationGracePeriodSeconds")
 
 
-# ---------------------------------------------------------------------------------------------
-# pure helpers (dict in, dict out)
-# ---------------------------------------------------------------------------------------------
 def describe_error(e: Exception) -> str:
     if isinstance(e, ApiException):
         message = e.reason
@@ -55,7 +39,7 @@ def clip(text: str, limit: int = MAX_TOOL_OUTPUT_CHARS, keep: str = "start") -> 
     if len(text) <= limit:
         return text
     cut = len(text) - limit
-    if keep == "end":   # logs: the interesting part is the tail
+    if keep == "end":
         return f"[... {cut} chars cut ...]\n" + text[-limit:]
     return text[:limit] + f"\n[... {cut} chars cut ...]"
 
@@ -198,11 +182,7 @@ def _j(obj: Any) -> str:
     return json.dumps(obj, indent=1, sort_keys=False, default=str)
 
 
-# ---------------------------------------------------------------------------------------------
-# the toolkit
-# ---------------------------------------------------------------------------------------------
 class Toolkit:
-    """One instance per incident. `tools` goes to the agent; the rest is the paper trail."""
 
     def __init__(self, cluster: Cluster, namespace: str, *, stable_s: float, poll_s: float,
                  clock: Clock, max_wait_s: float = 90.0, saturation: Optional[Saturation] = None,
@@ -211,16 +191,16 @@ class Toolkit:
                  max_cpu_requests: int = 500,) -> None:
         self.saturation = saturation
         self.max_cpu_util = max_cpu_util
-        self.max_replicas = max_replicas   # pre-approved ceiling, the same as in the deterministic playbook
-        self.cpu_required = cpu_required   # CPU incident: an unknown CPU reading is not 'healthy' (see verify.py)
+        self.max_replicas = max_replicas
+        self.cpu_required = cpu_required
         self.cluster = cluster
         self.namespace = namespace
         self.stable_s = stable_s
         self.poll_s = poll_s
         self.clock = clock
         self.max_wait_s = max_wait_s
-        self.calls: list[dict] = []        # every tool invocation, in order
-        self.changes: list[dict] = []      # successful modifications of the cluster
+        self.calls: list[dict] = []
+        self.changes: list[dict] = []
         self.last_change_at: Optional[float] = None
         self.tools = self._build()
         self.max_mem_limits =  max_mem_limits
@@ -228,7 +208,6 @@ class Toolkit:
         self.max_cpu_limits = max_cpu_limits
         self.max_cpu_requests = max_cpu_requests
 
-    # ---------- bookkeeping ----------
     def _changed(self, tool_name: str, summary: str) -> None:
         self.changes.append({"tool": tool_name, "change": summary})
         self.last_change_at = self.clock.now()

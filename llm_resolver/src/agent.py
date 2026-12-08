@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Optional, Sequence
 
 from langchain.agents import create_agent
@@ -14,7 +13,7 @@ from langgraph.errors import GraphRecursionError
 
 logger = logging.getLogger("llm_resolver.agent")
 
-MODEL_NAME = os.getenv("LLM_MODEL", "gemini-3.8-flash")
+MODEL_NAME = os.getenv("LLM_MODEL", "gemini-3.7-flash")
 
 SYSTEM_PROMPT = """\
 You are an autonomous Kubernetes SRE agent. A monitoring alert fired for a workload. Find the \
@@ -54,20 +53,17 @@ OUTCOME: <healthy | not fixed, and why>
 
 @dataclass
 class AgentRun:
-    summary: str                     
-    steps: int                      
+    summary: str
+    steps: int
     input_tokens: int
     output_tokens: int
     model: str
-    error: Optional[str] = None   
+    error: Optional[str] = None
 
 
-@lru_cache(maxsize=1)
-def get_model() -> ChatGoogleGenerativeAI:   # lazy: importing this module must not need credentials
+def get_model() -> ChatGoogleGenerativeAI:
     if not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")):
         logger.warning("GOOGLE_API_KEY is not set; the first model call will fail")
-    # Client-side throttle for quota-limited keys (the free tier allows ~5 requests/min). The SDK's own
-    # retry waits ~1 s, but the API asks for ~25 s, so without this a run dies after a handful of steps.
     rpm = float(os.getenv("LLM_RPM", "0"))
     limiter = InMemoryRateLimiter(requests_per_second=rpm / 60, check_every_n_seconds=0.1,
                                   max_bucket_size=1) if rpm > 0 else None

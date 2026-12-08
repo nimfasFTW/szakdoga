@@ -34,8 +34,6 @@ def facts_from_pod(pod: dict, alertname: str, container_hint: Optional[str],
         state = cs.get("state") or {}
         last_state = cs.get("lastState") or {}
         waiting_reason = normalize_waiting_reason((state.get("waiting") or {}).get("reason"))
-        # The most recent termination: the current state if the container has just died,
-        # otherwise the previous run (the usual case while a pod sits in CrashLoopBackOff).
         terminated = state.get("terminated") or last_state.get("terminated") or {}
         termination_reason = terminated.get("reason")
         exit_code = terminated.get("exitCode")
@@ -69,7 +67,7 @@ class PodInspector:
         try:
             config.load_incluster_config()
         except config.ConfigException:
-            config.load_kube_config()   # local development
+            config.load_kube_config()
         return cls(client.CoreV1Api(), client.AppsV1Api())
 
     def inspect(self, alertname: str, namespace: str, pod_name: str,

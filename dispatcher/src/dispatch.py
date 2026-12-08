@@ -24,17 +24,13 @@ class ResolverClient:
             r = self._http.post(self._url, json=action_request, timeout=self._timeout)
             r.raise_for_status()
             return r.json()
-        except Exception as e:   # unreachable, timed out, 5xx, bad JSON: nothing is known to have run
+        except Exception as e:
             logger.error("resolver call failed: %r", e)
             return {"status": "error", "detail": {"reason": "resolver_unreachable", "error": repr(e)}}
 
 
 def run_fast_loop(result: dict, resolver: ResolverClient, attempts: AttemptStore,
                   guard: IncidentGuard) -> dict:
-    """What the verdict does to the incident state:
-         resolved   -> the incident is over: forget the attempts
-         unresolved -> an attempt was spent: the next alert for this workload gets the next tier
-         error      -> nothing was attempted: the tier does not advance (the alert will retry)"""
     key = result["workload"]
     try:
         verdict = resolver.resolve(result["action_request"])
@@ -53,11 +49,6 @@ def run_fast_loop(result: dict, resolver: ResolverClient, attempts: AttemptStore
 
 def run_escalation(result: dict, llm_resolver: ResolverClient, attempts: AttemptStore,
                    llm_attempts: AttemptStore, guard: IncidentGuard) -> dict:
-    """Same contract as run_fast_loop, but for the LLM agent (table miss).
-
-         resolved   -> incident over: forget BOTH the deterministic and the LLM attempts
-         unresolved -> an LLM run was spent: counts against the LLM budget
-         error      -> nothing is known to have run: the budget does not advance"""
     key = result["workload"]
     try:
         verdict = llm_resolver.resolve(result["escalation_request"])
@@ -76,6 +67,5 @@ def run_escalation(result: dict, llm_resolver: ResolverClient, attempts: Attempt
 
 
 def on_no_match(result: dict) -> None:
-    """Nothing to run: deterministic mode, or the LLM budget for this incident is spent."""
     logger.warning("no playbook for workload=%s (%s); giving up",
                    result.get("workload"), result.get("reason"))

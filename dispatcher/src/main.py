@@ -1,5 +1,3 @@
-from functools import lru_cache
-import json
 import logging
 import os
 from pathlib import Path
@@ -27,8 +25,7 @@ CONFIG = Config(
         "POD_ALERTS",
         "ChaosPodCrashLooping,ChaosPodImagePullFailure,ChaosPodNotReady,ChaosPodCPUSaturated").split(",")),
 )
-# deterministic: table only, a miss gives up.  hybrid: table first, a miss goes to the LLM agent.
-# llm: no table, every actionable alert goes to the LLM agent.
+
 MODE = os.getenv("DISPATCH_MODE", "hybrid")
 if MODE not in ("deterministic", "hybrid", "llm"):
     raise ValueError(f"DISPATCH_MODE must be deterministic|hybrid|llm, got {MODE!r}")
@@ -40,7 +37,7 @@ GUARD = IncidentGuard(lease_s=float(os.getenv("INCIDENT_LEASE_S", "300")))
 
 DETER_TIMEOUT_S = float(os.getenv("RESOLVER_TIMEOUT_S", "180"))
 LLM_TIMEOUT_S = float(os.getenv("LLM_RESOLVER_TIMEOUT_S", "300"))
-LLM_MAX_ATTEMPTS = int(os.getenv("LLM_MAX_ATTEMPTS", "2"))   # LLM runs per incident before giving up
+LLM_MAX_ATTEMPTS = int(os.getenv("LLM_MAX_ATTEMPTS", "2"))
 
 DETER_RESOLVER_SVC_NAME = os.getenv("DETER_RESOLVER_SVC_NAME", "deter-resolver")
 LLM_RESOLVER_SVC_NAME = os.getenv("LLM_RESOLVER_SVC_NAME", "llm-resolver")
@@ -59,8 +56,7 @@ if GUARD._lease <= _longest:
                    "or a lock can expire mid-incident", GUARD._lease, _longest)
 logger.info("dispatch mode=%s", MODE)
 
-@lru_cache(maxsize=1)
-def get_inspector() -> PodInspector:   # lazy: importing this module must not need a cluster
+def get_inspector() -> PodInspector:
     return PodInspector.from_cluster()
 
 
@@ -69,13 +65,12 @@ app = FastAPI()
 
 @app.post("/alert")
 def receive_alert(background: BackgroundTasks, payload: dict = Body(...)):
-    """Decide, answer Alertmanager immediately, and let the resolver work in the background."""
     results = []
     for alert in payload.get("alerts", []):
         try:
             results.append(handle_alert(alert, CONFIG, get_inspector(), TABLE, ATTEMPTS, GUARD,
                                         llm_attempts=LLM_ATTEMPTS, llm_max_attempts=LLM_MAX_ATTEMPTS))
-        except Exception as e:   # one bad alert must not fail the whole batch (Alertmanager would resend it)
+        except Exception as e:
             logger.exception("failed to handle alert")
             results.append({"outcome": "error", "why": repr(e)})
     for r in results:
@@ -90,7 +85,6 @@ def receive_alert(background: BackgroundTasks, payload: dict = Body(...)):
 
 @app.post("/admin/reset")
 def reset():
-    """Experiment helper: forget all attempts and in-flight incidents between trials."""
     ATTEMPTS.reset_all()
     if LLM_ATTEMPTS is not None:
         LLM_ATTEMPTS.reset_all()

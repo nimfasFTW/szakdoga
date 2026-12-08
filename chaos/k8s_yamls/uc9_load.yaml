@@ -1,6 +1,4 @@
-# UC9 fault injection: apply this to start the load, delete it to stop the load.
-# Open-loop generator: sends UC9_RATE requests per second to the uc9 Service, however slowly it answers.
-# No CPU limit on purpose: the generator itself must never trigger the CPU saturation alert.
+# UC9 fault injection
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -10,7 +8,7 @@ data:
   UC_CODE: "uc9_load"
   UC9_TARGET_URL: "http://uc9:8080/work"
   UC9_RATE: "10"
-  UC9_DURATION_S: "0"        # 0 = until deleted
+  UC9_DURATION_S: "0"
 ---
 apiVersion: apps/v1
 kind: Deployment

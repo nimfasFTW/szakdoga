@@ -8,11 +8,11 @@ data:
   DISPATCH_MODE: "hybrid"                    # deterministic | hybrid | llm
   DETER_RESOLVER_SVC_NAME: "deter-resolver"
   LLM_RESOLVER_SVC_NAME: "llm-resolver"
-  RESOLVER_TIMEOUT_S: "180"     
-  LLM_RESOLVER_TIMEOUT_S: "300"  
-  LLM_MAX_ATTEMPTS: "2"         
-  INCIDENT_LEASE_S: "360"        
-  ATTEMPT_TTL_S: "600"       
+  RESOLVER_TIMEOUT_S: "180" 
+  LLM_RESOLVER_TIMEOUT_S: "300"
+  LLM_MAX_ATTEMPTS: "2"
+  INCIDENT_LEASE_S: "360"
+  ATTEMPT_TTL_S: "600"
 
 ---
 

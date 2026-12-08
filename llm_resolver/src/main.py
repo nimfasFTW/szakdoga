@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-from functools import lru_cache
 
 from fastapi import Body, FastAPI
 
@@ -34,8 +33,7 @@ CONFIG = ResolverConfig(
 CLOCK = Clock()
 
 
-@lru_cache(maxsize=1)
-def get_cluster() -> KubeCluster:   # lazy: importing this module must not need a cluster
+def get_cluster() -> KubeCluster:
     return KubeCluster.from_cluster()
 
 

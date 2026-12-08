@@ -12,22 +12,22 @@ metadata:
 rules:
   - apiGroups: ["apps"]
     resources: ["deployments"]
-    verbs: ["get", "list", "patch"]   # list: list_workloads; patch: image/resources/env/restart
+    verbs: ["get", "list", "patch"]
   - apiGroups: [""]
     resources: ["pods"]
-    verbs: ["get", "list"]            # list: verification and get_pods read the pods behind a Deployment
+    verbs: ["get", "list"]
   - apiGroups: [""]
     resources: ["pods/log"]
-    verbs: ["get"]                    # get_pod_logs
+    verbs: ["get"]
   - apiGroups: [""]
     resources: ["events"]
-    verbs: ["get", "list"]            # get_events
+    verbs: ["get", "list"]
   - apiGroups: [""]
     resources: ["configmaps"]
-    verbs: ["get", "patch"]           # get_configmap / set_configmap_value
+    verbs: ["get", "patch"]
   - apiGroups: [""]
     resources: ["services"]
-    verbs: ["get", "list", "patch"]   # list_services / patch_service
+    verbs: ["get", "list", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
